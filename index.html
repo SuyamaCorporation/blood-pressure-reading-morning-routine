@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>朝の血圧測定・高血圧リスク把握ガイド</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .risk-normal { background: #22c55e; }
+  .risk-elevated { background: #eab308; }
+  .risk-h1 { background: #f97316; }
+  .risk-h2 { background: #ef4444; }
+  .risk-h3 { background: #991b1b; }
+  .risk-crisis { background: #450a0a; }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div class="max-w-3xl mx-auto p-4">
+  <h1 class="text-2xl font-bold text-center text-blue-800 mb-2">朝の血圧測定・高血圧リスク把握ガイド</h1>
+  <p class="text-center text-gray-500 text-sm mb-6">日本高血圧学会（JSH2019）基準に基づく分類</p>
+
+  <!-- 入力フォーム -->
+  <div class="bg-white rounded-xl shadow p-5 mb-6">
+    <h2 class="text-lg font-semibold text-gray-700 mb-4">測定値を入力</h2>
+    <div class="grid grid-cols-3 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1" for="systolic">収縮期血圧 (mmHg)</label>
+        <input id="systolic" type="number" min="60" max="250" placeholder="例: 120"
+          class="w-full border rounded-lg p-2 text-center text-lg focus:ring-2 focus:ring-blue-400 outline-none"
+          aria-label="収縮期血圧（上の血圧）mmHg">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1" for="diastolic">拡張期血圧 (mmHg)</label>
+        <input id="diastolic" type="number" min="40" max="150" placeholder="例: 80"
+          class="w-full border rounded-lg p-2 text-center text-lg focus:ring-2 focus:ring-blue-400 outline-none"
+          aria-label="拡張期血圧（下の血圧）mmHg">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1" for="pulse">脈拍 (bpm)</label>
+        <input id="pulse" type="number" min="30" max="220" placeholder="例: 70"
+          class="w-full border rounded-lg p-2 text-center text-lg focus:ring-2 focus:ring-blue-400 outline-none"
+          aria-label="脈拍 1分間の心拍数">
+      </div>
+    </div>
+    <div class="mt-4 flex gap-3">
+      <button id="recordBtn" onclick="recordMeasurement()"
+        class="flex-1 bg-blue-600 text-white font-semibold py-2 rounded-lg hover:bg-blue-700 transition"
+        aria-label="測定値を記録する">記録する</button>
+      <button onclick="clearInputs()"
+        class="px-4 bg-gray-200 text-gray-600 rounded-lg hover:bg-gray-300 transition"
+        aria-label="入力をクリア">クリア</button>
+    </div>
+  </div>
+
+  <!-- 判定結果 -->
+  <div id="resultBox" class="hidden bg-white rounded-xl shadow p-5 mb-6">
+    <h2 class="text-lg font-semibold text-gray-700 mb-3">判定結果</h2>
+    <div id="riskBadge" class="text-white text-xl font-bold text-center py-3 rounded-lg mb-3"></div>
+    <div id="riskDetail" class="text-gray-600 text-sm text-center"></div>
+  </div>
+
+  <!-- グラフ -->
+  <div class="bg-white rounded-xl shadow p-5 mb-6">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-lg font-semibold text-gray-700">傾向グラフ（直近30件）</h2>
+      <button onclick="clearHistory()"
+        class="text-xs text-red-400 hover:text-red-600"
+        aria-label="記録を全件削除">記録をクリア</button>
+    </div>
+    <canvas id="bpCanvas" width="600" height="200" class="w-full border rounded bg-gray-50"
+      aria-label="血圧傾向グラフ"></canvas>
+    <div class="flex gap-4 mt-2 text-xs text-gray-500 justify-center">
+      <span><span class="inline-block w-3 h-3 bg-red-500 rounded-full mr-1"></span>収縮期</span>
+      <span><span class="inline-block w-3 h-3 bg-blue-500 rounded-full mr-1"></span>拡張期</span>
+      <span><span class="inline-block w-3 h-3 bg-green-500 rounded-full mr-1"></span>脈拍</span>
+    </div>
+  </div>
+
+  <!-- 記録一覧 -->
+  <div class="bg-white rounded-xl shadow p-5">
+    <h2 class="text-lg font-semibold text-gray-700 mb-3">測定履歴</h2>
+    <div id="historyList" class="text-sm text-gray-500 text-center">まだ記録がありません</div>
+  </div>
+
+  <!-- 基準表 -->
+  <div class="bg-white rounded-xl shadow p-5 mt-6">
+    <h2 class="text-lg font-semibold text-gray-700 mb-3">JSH2019 血圧分類基準</h2>
+    <table class="w-full text-sm text-center border-collapse">
+      <thead>
+        <tr class="bg-gray-100">
+          <th class="border p-2">分類</th>
+          <th class="border p-2">収縮期 (mmHg)</th>
+          <th class="border p-2">拡張期 (mmHg)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="border p-2 font-medium text-green-700">正常血圧</td><td class="border p-2">&lt; 120</td><td class="border p-2">&lt; 80</td></tr>
+        <tr><td class="border p-2 font-medium text-yellow-600">正常高値血圧</td><td class="border p-2">120–129</td><td class="border p-2">&lt; 80</td></tr>
+        <tr><td class="border p-2 font-medium text-orange-500">高値血圧</td><td class="border p-2">130–139</td><td class="border p-2">80–89</td></tr>
+        <tr><td class="border p-2 font-medium text-orange-600">高血圧1度</td><td class="border p-2">140–159</td><td class="border p-2">90–99</td></tr>
+        <tr><td class="border p-2 font-medium text-red-600">高血圧2度</td><td class="border p-2">160–179</td><td class="border p-2">100–109</td></tr>
+        <tr><td class="border p-2 font-medium text-red-800">高血圧3度</td><td class="border p-2">≥ 180</td><td class="border p-2">≥ 110</td></tr>
+        <tr><td class="border p-2 font-medium text-purple-700">収縮期高血圧</td><td class="border p-2">≥ 140</td><td class="border p-2">&lt; 90</td></tr>
+      </tbody>
+    </table>
+    <p class="text-xs text-gray-400 mt-2">※本ツールは医療診断の代替ではありません。気になる場合は医師にご相談ください。</p>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'bp_history_v1';
+
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; }
+}
+function saveHistory(h) { localStorage.setItem(STORAGE_KEY, JSON.stringify(h)); }
+
+function classifyBP(sys, dia) {
+  if (sys >= 180 || dia >= 110) return { label: '高血圧3度', cls: 'risk-h3', msg: '直ちに医師の診察を受けてください。' };
+  if (sys >= 160 || dia >= 100) return { label: '高血圧2度', cls: 'risk-h2', msg: '早期に医師の診察をお勧めします。' };
+  if (sys >= 140 || dia >= 90)  return { label: '高血圧1度', cls: 'risk-h1', msg: '生活習慣の改善と医師への相談を検討してください。' };
+  if (sys >= 130 || dia >= 80)  return { label: '高値血圧', cls: 'risk-elevated', msg: '要注意。生活習慣を見直しましょう。' };
+  if (sys >= 120 && dia < 80)   return { label: '正常高値血圧', cls: 'risk-elevated', msg: '引き続き定期的な測定を続けましょう。' };
+  return { label: '正常血圧', cls: 'risk-normal', msg: '良好な血圧値です。引き続き維持しましょう。' };
+}
+
+function recordMeasurement() {
+  const sys = parseInt(document.getElementById('systolic').value);
+  const dia = parseInt(document.getElementById('diastolic').value);
+  const pls = parseInt(document.getElementById('pulse').value);
+  if (!sys || !dia || sys < 60 || sys > 250 || dia < 40 || dia > 150) {
+    alert('収縮期・拡張期血圧を正しく入力してください。');
+    return;
+  }
+  const result = classifyBP(sys, dia);
+  const box = document.getElementById('resultBox');
+  box.classList.remove('hidden');
+  const badge = document.getElementById('riskBadge');
+  badge.className = `text-white text-xl font-bold text-center py-3 rounded-lg mb-3 ${result.cls}`;
+  badge.textContent = result.label;
+  document.getElementById('riskDetail').textContent = result.msg + (pls ? ` ｜ 脈拍: ${pls} bpm` : '');
+
+  const history = getHistory();
+  history.push({ sys, dia, pls: pls || null, label: result.label, time: new Date().toISOString() });
+  if (history.length > 30) history.shift();
+  saveHistory(history);
+  renderHistory();
+  drawGraph();
+}
+
+function clearInputs() {
+  ['systolic','diastolic','pulse'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('resultBox').classList.add('hidden');
+}
+
+function clearHistory() {
+  if (!confirm('記録を全件削除しますか？')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  renderHistory();
+  drawGraph();
+}
+
+function renderHistory() {
+  const history = getHistory();
+  const el = document.getElementById('historyList');
+  if (!history.length) { el.innerHTML = '<p class="text-gray-400">まだ記録がありません</p>'; return; }
+  el.innerHTML = [...history].reverse().map(r => {
+    const d = new Date(r.time);
+    const dateStr = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    return `<div class="flex justify-between items-center border-b py-1">
+      <span class="text-gray-500">${dateStr}</span>
+      <span class="font-mono">${r.sys}/${r.dia} mmHg${r.pls ? ` / ${r.pls}bpm` : ''}</span>
+      <span class="text-xs px-2 py-0.5 rounded-full text-white ${classifyBP(r.sys,r.dia).cls}">${r.label}</span>
+    </div>`;
+  }).join('');
+}
+
+function drawGraph() {
+  const history = getHistory();
+  const canvas = document.getElementById('bpCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if (history.length < 2) {
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('2件以上記録するとグラフが表示されます', W/2, H/2);
+    return;
+  }
+
+  const pad = { top: 20, right: 20, bottom: 30, left: 40 };
+  const gW = W - pad.left - pad.right;
+  const gH = H - pad.top - pad.bottom;
+  const n = history.length;
+  const allVals = history.flatMap(r => [r.sys, r.dia, r.pls].filter(Boolean));
+  const minV = Math.max(0, Math.min(...allVals) - 10);
+  const maxV = Math.max(...allVals) + 10;
+
+  function xOf(i) { return pad.left + (i / (n - 1)) * gW; }
+  function yOf(v) { return pad.top + gH - ((v - minV) / (maxV - minV)) * gH; }
+
+  // Grid lines
+  ctx.strokeStyle = '#e5e7eb';
+  ctx.lineWidth = 1;
+  [120, 140, 160].forEach(v => {
+    if (v >= minV && v <= maxV) {
+      ctx.beginPath();
+      ctx.moveTo(pad.left, yOf(v));
+      ctx.lineTo(pad.left + gW, yOf(v));
+      ctx.stroke();
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(v, pad.left - 4, yOf(v) + 4);
+    }
+  });
+
+  // Lines
+  const series = [
+    { key: 'sys', color: '#ef4444' },
+    { key: 'dia', color: '#3b82f6' },
+    { key: 'pls', color: '#22c55e' },
+  ];
+  series.forEach(({ key, color }) => {
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    let first = true;
+    history.forEach((r, i) => {
+      const v = r[key];
+      if (!v) return;
+      if (first) { ctx.moveTo(xOf(i), yOf(v)); first = false; }
+      else ctx.lineTo(xOf(i), yOf(v));
+    });
+    ctx.stroke();
+    // Dots
+    history.forEach((r, i) => {
+      const v = r[key];
+      if (!v) return;
+      ctx.beginPath();
+      ctx.arc(xOf(i), yOf(v), 3, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    });
+  });
+
+  // X labels (first/last)
+  const fmt = iso => { const d = new Date(iso); return `${d.getMonth()+1}/${d.getDate()}`; };
+  ctx.fillStyle = '#6b7280';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(fmt(history[0].time), xOf(0), H - 5);
+  if (n > 1) ctx.fillText(fmt(history[n-1].time), xOf(n-1), H - 5);
+}
+
+// Init
+renderHistory();
+drawGraph();
+</script>
+</body>
+</html>
